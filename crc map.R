@@ -4,6 +4,9 @@ library(sf)
 library(ggplot2)
 library(tidyverse)
 library(ggspatial)
+library(prettymapr)
+library(raster)
+library(tigris)
 
 # 1) Set the URL to the layer (1 = "Catch Record Card Area")
 base_url <- "https://geodataservices.wdfw.wa.gov/arcgis/rest/services/FP_Projects/CatchRecordCardArea/MapServer"
@@ -95,6 +98,80 @@ crc_creel_map <- ggplot() +
     caption = str_wrap("Assessment of Catch Record Card Areas with creel coverage based on survey of WDFW salmon and 
     steelhead creel programs for the 2023-24 fishing year. This map is not exhaustive of all creel surveys conducted 
     statewide. Basemap source: OpenStreetMap contributors, CARTO.", width = 80)
+  )
+
+crc_creel_map
+
+
+crc <- crc |>
+  dplyr::mutate(
+    Coverage_plot = ifelse(
+      !is.na(Coverage) &
+        trimws(tolower(as.character(Coverage))) == "creel",
+      "Creel",
+      "No Coverage"
+    ),
+    Coverage_plot = factor(
+      Coverage_plot,
+      levels = c("Creel", "No Coverage")
+    )
+  )
+
+
+wa_border <- tigris::states(cb = TRUE, year = 2024) |>
+  dplyr::filter(STUSPS == "WA") |>
+  sf::st_transform(2927)
+
+crc_creel_map <- ggplot() +
+  # annotation_map_tile(
+  #   type = "cartolight",
+  #   zoomin = 1,
+  #   progress = "none"
+  # ) +
+  geom_sf(
+    data = crc,
+    aes(fill = Coverage_plot),
+    color = "gray20",
+    linewidth = 0.3
+  ) +
+  scale_fill_manual(
+    name = "Coverage",
+    values = c(
+      "Creel" = "#2C7FB8",
+      "No Coverage" = "white"
+    ),
+    na.value = "white",
+    drop = FALSE
+  )+
+  geom_sf(
+    data = wa_border,
+    fill = NA,
+    color = "black",
+    linewidth = 0.35
+  ) +
+  coord_sf(
+    xlim = c(600000, 2550000),
+    ylim = c(80000, 1350000),
+    crs = 2927
+  ) +
+  theme_minimal() +
+  theme(
+    panel.background = element_rect(fill = "white", color = NA),
+    plot.background = element_rect(fill = "white", color = NA),
+    legend.background = element_rect(fill = "white", color = NA),
+    legend.key = element_rect(fill = "white", color = NA),
+    plot.caption = element_text(hjust = 0, size = 8)
+  ) +
+  labs(
+    title = "Washington Catch Record Card Areas and Creel Coverage",
+    x = "long",
+    y = "lat",
+    caption = str_wrap(
+      "Assessment of Catch Record Card Areas with creel coverage based on survey of WDFW salmon and 
+      steelhead creel programs for the 2023-24 fishing year. This map is not exhaustive of all creel surveys conducted 
+      statewide. Basemap source: OpenStreetMap contributors, CARTO.",
+      width = 80
+    )
   )
 
 crc_creel_map
